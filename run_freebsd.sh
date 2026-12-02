@@ -166,7 +166,9 @@ function check_product {
     LOG_FILE="${OUT}/$3-${1}_pcap.log"
     case "$3" in
 	ntopng)
-	    PCAP_CMD="mkdir -p /tmp/ntopng-pcap-test && ntopng -i ${PCAP_FILE} --shutdown-when-done -d /tmp/ntopng-pcap-test -w 0"
+	    # ntopng refuses -w 0 without -W: pick a free TCP port for the HTTP server instead
+	    HTTP_PORT=$(pick_http_port)
+	    PCAP_CMD="mkdir -p /tmp/ntopng-pcap-test && ntopng -i ${PCAP_FILE} --shutdown-when-done -d /tmp/ntopng-pcap-test -w :${HTTP_PORT}"
 	    ;;
 	nprobe)
 	    PCAP_CMD="nprobe -i ${PCAP_FILE} -n none"
@@ -191,6 +193,22 @@ function check_product {
     fi
 
     rm -f "/jail/$1${LICENSE_FILE}"
+}
+
+#############
+
+function pick_http_port {
+    # Print a random TCP port not currently listening on the host (jails included)
+    local port
+    for i in $(seq 1 100); do
+	port=$((10000 + RANDOM % 20000))
+	if [ -z "$(sockstat -46l -p ${port} | tail -n +2)" ]; then
+	    echo ${port}
+	    return 0
+	fi
+    done
+    # Fallback: let ntopng fail loudly if the port is busy
+    echo 3000
 }
 
 #############
