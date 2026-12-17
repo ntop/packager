@@ -151,6 +151,16 @@ function build_image {
     local opts="$3"
     local logfile="${OUT}/${img}${STABLE_SUFFIX}.log"
 
+    # docker buildx: use plain output to get readable logs
+    if [ -z "${BUILD_PROGRESS_OPT+x}" ]; then
+        if ${DOCKER} buildx version &> /dev/null; then
+            BUILD_PROGRESS_OPT="--progress=plain"
+        else
+            BUILD_PROGRESS_OPT=""
+        fi
+    fi
+    opts="${BUILD_PROGRESS_OPT} ${opts}"
+
     MAX_ATTEMPTS=2
     attempt=1
     while [ $attempt -le $MAX_ATTEMPTS ]
